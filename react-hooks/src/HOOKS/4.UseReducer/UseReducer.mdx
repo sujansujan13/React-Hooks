@@ -1,0 +1,284 @@
+1. UseReducer?:-
+   The useReducer hook is a React hook that provides an alternative to useState for managing complex state logic.
+   It's inspired by Redux's reducer pattern and is ideal when state logic involves multiple sub-values, complex transitions, or when the next state depends on the previous state in non-trivial ways.
+
+2.Theoretical Foundation
+
+The Reducer Pattern
+A reducer is a pure function that takes the current state and an action, and returns a new state:
+(state, action) => newState
+
+Anatomy of useReducer
+const [state, dispatch] = useReducer(reducer, initialState, initFunction);
+
+Parameter ==> Description
+reducer ==> Function that specifies how state updates
+initialState ==> Starting state value
+initFunction ==> Optional lazy initialization function
+state ==> Current state value
+dispatch ==> Function to trigger state updates
+
+3. Basic Counter Example (Comparing useState vs useReducer)
+
+// With useState (Simple)
+const CounterWithState = () => {
+const [count, setCount] = useState(0);
+
+return (
+
+<div>
+<p>Count: {count}</p>
+<button onClick={() => setCount(count + 1)}>+</button>
+<button onClick={() => setCount(count - 1)}>-</button>
+</div>
+);
+};
+
+// With useReducer (More Structured)
+import React, { useReducer } from 'react';
+
+// 1. Define reducer function
+const counterReducer = (state, action) => {
+switch (action.type) {
+case 'INCREMENT':
+return { count: state.count + 1 };
+case 'DECREMENT':
+return { count: state.count - 1 };
+case 'RESET':
+return { count: 0 };
+case 'SET':
+return { count: action.payload };
+default:
+return state;
+}
+};
+
+// 2. Use in component
+const CounterWithReducer = () => {
+const [state, dispatch] = useReducer(counterReducer, { count: 0 });
+
+return (
+
+<div>
+
+<p>Count: {state.count}</p>
+
+<button onClick={() => dispatch({ type: 'INCREMENT' })}>+</button>
+<button onClick={() => dispatch({ type: 'DECREMENT' })}>-</button>
+<button onClick={() => dispatch({ type: 'RESET' })}>Reset</button>
+<button onClick={() => dispatch({ type: 'SET', payload: 100 })}>
+Set to 100
+</button>
+</div>
+);
+};
+
+\***\* Shopping Cart Management \*\*\***
+import React, { useReducer } from 'react';
+
+// Initial state
+const initialCartState = {
+items: [],
+totalQuantity: 0,
+totalPrice: 0,
+shipping: 0,
+tax: 0,
+grandTotal: 0
+};
+
+// Reducer with complex logic
+const cartReducer = (state, action) => {
+switch (action.type) {
+case 'ADD_ITEM': {
+const existingItem = state.items.find(
+item => item.id === action.payload.id
+);
+
+      let updatedItems;
+
+      if (existingItem) {
+        // Increase quantity if item exists
+        updatedItems = state.items.map(item =>
+          item.id === action.payload.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      } else {
+        // Add new item
+        updatedItems = [...state.items, { ...action.payload, quantity: 1 }];
+      }
+
+      const totalQuantity = updatedItems.reduce(
+        (sum, item) => sum + item.quantity, 0
+      );
+
+      const totalPrice = updatedItems.reduce(
+        (sum, item) => sum + (item.price * item.quantity), 0
+      );
+
+      const shipping = totalPrice > 100 ? 0 : 10;
+      const tax = totalPrice * 0.1;
+      const grandTotal = totalPrice + shipping + tax;
+
+      return {
+        ...state,
+        items: updatedItems,
+        totalQuantity,
+        totalPrice,
+        shipping,
+        tax,
+        grandTotal
+      };
+    }
+
+    case 'REMOVE_ITEM': {
+      const updatedItems = state.items.filter(
+        item => item.id !== action.payload
+      );
+
+      const totalQuantity = updatedItems.reduce(
+        (sum, item) => sum + item.quantity, 0
+      );
+
+      const totalPrice = updatedItems.reduce(
+        (sum, item) => sum + (item.price * item.quantity), 0
+      );
+
+      const shipping = totalPrice > 100 ? 0 : 10;
+      const tax = totalPrice * 0.1;
+      const grandTotal = totalPrice + shipping + tax;
+
+      return {
+        ...state,
+        items: updatedItems,
+        totalQuantity,
+        totalPrice,
+        shipping,
+        tax,
+        grandTotal
+      };
+    }
+
+    case 'UPDATE_QUANTITY': {
+      const { id, quantity } = action.payload;
+
+      if (quantity === 0) {
+        return cartReducer(state, { type: 'REMOVE_ITEM', payload: id });
+      }
+
+      const updatedItems = state.items.map(item =>
+        item.id === id ? { ...item, quantity } : item
+      );
+
+      const totalQuantity = updatedItems.reduce(
+        (sum, item) => sum + item.quantity, 0
+      );
+
+      const totalPrice = updatedItems.reduce(
+        (sum, item) => sum + (item.price * item.quantity), 0
+      );
+
+      const shipping = totalPrice > 100 ? 0 : 10;
+      const tax = totalPrice * 0.1;
+      const grandTotal = totalPrice + shipping + tax;
+
+      return {
+        ...state,
+        items: updatedItems,
+        totalQuantity,
+        totalPrice,
+        shipping,
+        tax,
+        grandTotal
+      };
+    }
+
+    case 'CLEAR_CART':
+      return initialCartState;
+
+    case 'APPLY_DISCOUNT':
+      const discount = action.payload;
+      const discountedTotal = state.totalPrice * (1 - discount / 100);
+      const newTax = discountedTotal * 0.1;
+      const newGrandTotal = discountedTotal + state.shipping + newTax;
+
+      return {
+        ...state,
+        discount,
+        totalPrice: discountedTotal,
+        tax: newTax,
+        grandTotal: newGrandTotal
+      };
+
+    default:
+      return state;
+
+}
+};
+
+// Cart Component
+const ShoppingCart = () => {
+const [cart, dispatch] = useReducer(cartReducer, initialCartState);
+
+const addItem = (product) => {
+dispatch({ type: 'ADD_ITEM', payload: product });
+};
+
+const removeItem = (productId) => {
+dispatch({ type: 'REMOVE_ITEM', payload: productId });
+};
+
+const updateQuantity = (productId, quantity) => {
+dispatch({ type: 'UPDATE_QUANTITY', payload: { id: productId, quantity } });
+};
+
+const applyDiscount = (code) => {
+if (code === 'SAVE20') {
+dispatch({ type: 'APPLY_DISCOUNT', payload: 20 });
+}
+};
+
+return (
+
+<div>
+<h2>Shopping Cart</h2>
+{cart.items.length === 0 ? (
+<p>Your cart is empty</p>
+) : (
+<>
+{cart.items.map(item => (
+<div key={item.id} className="cart-item">
+<h3>{item.name}</h3>
+<p>Price: ${item.price}</p>
+<input
+type="number"
+value={item.quantity}
+onChange={(e) => updateQuantity(item.id, parseInt(e.target.value))}
+min="0"
+/>
+<p>Subtotal: ${item.price \* item.quantity}</p>
+<button onClick={() => removeItem(item.id)}>Remove</button>
+</div>
+))}
+
+          <div className="cart-summary">
+            <p>Total Items: {cart.totalQuantity}</p>
+            <p>Subtotal: ${cart.totalPrice}</p>
+            <p>Shipping: ${cart.shipping}</p>
+            <p>Tax: ${cart.tax}</p>
+            {cart.discount && <p>Discount: {cart.discount}%</p>}
+            <h3>Grand Total: ${cart.grandTotal}</h3>
+
+            <button onClick={() => applyDiscount('SAVE20')}>
+              Apply 20% Discount
+            </button>
+            <button onClick={() => dispatch({ type: 'CLEAR_CART' })}>
+              Clear Cart
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+
+);
+};
